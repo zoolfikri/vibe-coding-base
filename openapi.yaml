@@ -1,0 +1,331 @@
+openapi: 3.0.3
+
+info:
+  title: Project API
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8000
+    description: Local development
+  - url: https://api.yourdomain.com
+    description: Production
+
+security:
+  - BearerAuth: []
+
+# ─────────────────────────────────────────
+# Paths
+# ─────────────────────────────────────────
+
+paths:
+
+  # ── Auth ────────────────────────────────
+
+  /api/auth/token/:
+    post:
+      tags: [Auth]
+      summary: Obtain token pair
+      description: Authenticate with username and password, receive access and refresh tokens.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/token/refresh/:
+    post:
+      tags: [Auth]
+      summary: Refresh access token
+      description: Exchange a valid refresh token for a new access token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/token/verify/:
+    post:
+      tags: [Auth]
+      summary: Verify token
+      description: Check whether an access token is still valid.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyRequest'
+      responses:
+        '200':
+          description: Token is valid
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+# ─────────────────────────────────────────
+# Components
+# ─────────────────────────────────────────
+
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  # ── Parameters ──────────────────────────
+  # Reusable query parameters for list endpoints.
+  # Reference with: $ref: '#/components/parameters/PageParam'
+
+  parameters:
+
+    PageParam:
+      name: page
+      in: query
+      description: Page number (1-based)
+      required: false
+      schema:
+        type: integer
+        default: 1
+        minimum: 1
+        example: 1
+
+    PageSizeParam:
+      name: page_size
+      in: query
+      description: Number of results per page
+      required: false
+      schema:
+        type: integer
+        default: 10
+        minimum: 1
+        maximum: 100
+        example: 10
+
+    SearchParam:
+      name: search
+      in: query
+      description: Full-text search term. Searches across fields defined per endpoint.
+      required: false
+      schema:
+        type: string
+        example: john
+
+    OrderingParam:
+      name: ordering
+      in: query
+      description: >
+        Field to sort by. Prefix with `-` for descending order.
+        Multiple fields can be comma-separated.
+      required: false
+      schema:
+        type: string
+        example: -created_at
+
+  # ── Responses ───────────────────────────
+
+  responses:
+    Unauthorized:
+      description: Authentication credentials are missing or invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: Request body validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorResponse'
+
+  # ── Schemas ─────────────────────────────
+
+  schemas:
+
+    # Auth
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: john_doe
+        password:
+          type: string
+          format: password
+          example: secret123
+
+    TokenPair:
+      type: object
+      required: [access, refresh]
+      properties:
+        access:
+          type: string
+          description: Short-lived JWT access token
+        refresh:
+          type: string
+          description: Long-lived JWT refresh token
+
+    AccessToken:
+      type: object
+      required: [access]
+      properties:
+        access:
+          type: string
+          description: New JWT access token
+
+    RefreshRequest:
+      type: object
+      required: [refresh]
+      properties:
+        refresh:
+          type: string
+
+    VerifyRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+
+    # Errors
+
+    ErrorResponse:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+          example: Authentication credentials were not provided.
+
+    ValidationErrorResponse:
+      type: object
+      description: >
+        Field-level validation errors from DRF.
+        Keys are field names; values are arrays of error messages.
+        Use `non_field_errors` for errors not tied to a specific field
+        (e.g. wrong password, duplicate record).
+      properties:
+        non_field_errors:
+          type: array
+          items:
+            type: string
+          description: Errors not tied to a specific field
+          example: ['Unable to log in with provided credentials.']
+      additionalProperties:
+        type: array
+        items:
+          type: string
+      example:
+        username: ['This field is required.']
+        email: ['Enter a valid email address.']
+        non_field_errors: ['Unable to log in with provided credentials.']
+
+    # ── Shared primitives ────────────────────
+    # Add reusable schemas here as the API grows.
+    # Example: Pagination, Timestamp, UUID
+
+    Timestamp:
+      type: string
+      format: date-time
+      readOnly: true
+      example: '2024-01-15T10:30:00Z'
+
+    UUID:
+      type: string
+      format: uuid
+      readOnly: true
+      example: '123e4567-e89b-12d3-a456-426614174000'
+
+    PaginatedResponse:
+      type: object
+      required: [count, page, page_size, total_pages, results]
+      properties:
+        count:
+          type: integer
+          description: Total number of items across all pages
+          example: 42
+        page:
+          type: integer
+          description: Current page number
+          example: 1
+        page_size:
+          type: integer
+          description: Number of items per page
+          example: 10
+        total_pages:
+          type: integer
+          description: Total number of pages
+          example: 5
+        next:
+          type: string
+          format: uri
+          nullable: true
+          description: URL of the next page
+        previous:
+          type: string
+          format: uri
+          nullable: true
+          description: URL of the previous page
+        results:
+          type: array
+          items: {}
+
+    # ── List query example ───────────────────
+    # How to document a paginated + filterable list endpoint:
+    #
+    # /api/users/:
+    #   get:
+    #     tags: [Users]
+    #     summary: List users
+    #     parameters:
+    #       - $ref: '#/components/parameters/PageParam'
+    #       - $ref: '#/components/parameters/PageSizeParam'
+    #       - $ref: '#/components/parameters/SearchParam'
+    #       - $ref: '#/components/parameters/OrderingParam'
+    #       - name: is_active          ← entity-specific filter
+    #         in: query
+    #         schema:
+    #           type: boolean
+    #     responses:
+    #       '200':
+    #         content:
+    #           application/json:
+    #             schema:
+    #               allOf:
+    #                 - $ref: '#/components/schemas/PaginatedResponse'
+    #                 - type: object
+    #                   properties:
+    #                     results:
+    #                       type: array
+    #                       items:
+    #                         $ref: '#/components/schemas/User'
