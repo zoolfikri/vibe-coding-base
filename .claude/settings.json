@@ -1,6 +1,28 @@
 {
   "enabledPlugins": {
-    "ponytail@ponytail": true,
-    "frontend-design@claude-code-plugins": true
+    "ecc@ecc": true,
+    "caveman@caveman": true
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/zool/.local/bin/graphify hook-guard search"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/zool/.local/bin/graphify hook-guard read"
+          }
+        ]
+      }
+    ]
   }
 }
